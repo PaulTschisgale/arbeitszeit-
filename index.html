@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arbeitszeit</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arbeitszeit">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f1f1ee);--plane:light-dark(#d8d8d4,#2c2c2a);--soft:light-dark(#efefec,#232321);--mute:light-dark(#5b5b57,#a9a9a4);--line:light-dark(#c4c4bf,#3a3a37);--neg:light-dark(#b3261e,#ff8f85);--y:#ffe600;--yi:#111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+label.btn{display:inline-flex;align-items:center;cursor:pointer}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px)) 0 max(16px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:10px}
+.top h1{font-size:20px}
+.top #today{display:block;color:var(--mute);font-size:15px;font-weight:400;margin-top:2px}
+#sync{font-size:13px;color:var(--mute);text-align:right;padding-top:4px;max-width:45%}
+#sync.err{color:var(--neg)}
+.banner{background:var(--soft);border-left:4px solid var(--ink);padding:10px 12px;margin:6px 0 12px;font-size:15px}
+.banner.warn{border-color:var(--neg)}
+.banner .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+</style>
+<header class="wrap top">
+  <h1>Arbeitszeit<span id="today"></span></h1>
+  <span id="sync">Verbinde …</span>
+</header>
+<div class="wrap" id="banners"></div>
+
+<main class="wrap" style="padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))">
+
+<style>
+.clock{padding:8px 0 4px}
+#big{font-size:clamp(64px,21vw,128px);font-weight:500;line-height:.95;letter-spacing:-.02em}
+#status{font-size:17px;margin-top:10px;min-height:26px}
+#status b{font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--plane);margin-right:8px;vertical-align:1px}
+.dot.on{background:var(--y);box-shadow:0 0 0 2px var(--ink)}
+.dot.pause{background:var(--bg);box-shadow:inset 0 0 0 3px var(--ink)}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:18px 0 8px}
+.ctl button{height:76px;border:0;border-radius:6px;font-size:22px;font-weight:600}
+.ctl .go{background:var(--y);color:var(--yi);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.ctl .go:only-child{grid-column:1/-1}
+.ctl .stop{background:var(--ink);color:var(--bg)}
+.ctl button:disabled{opacity:.45;cursor:default}
+.fix{font-size:14px;color:var(--mute);background:none;border:0;padding:6px 0;text-decoration:underline;text-underline-offset:3px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.chip{min-height:44px;padding:8px 14px;border:2px solid var(--line);background:var(--bg);border-radius:999px;font-size:16px;display:inline-flex;align-items:center;gap:8px}
+.chip i{width:10px;height:10px;border-radius:50%;flex:none}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.chip.add{border-style:dashed;color:var(--mute)}
+.lbl{font-size:13px;color:var(--mute);margin:22px 0 8px}
+.tl{position:relative;height:40px;background:var(--soft);border-radius:4px;overflow:hidden}
+.tl span{position:absolute;top:0;bottom:0;border-right:1px solid var(--bg)}
+.tl .now{width:2px;background:var(--neg);border:0}
+.tlx{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:18px}
+.figs div{background:var(--bg);padding:10px 12px}
+.figs small{display:block;font-size:13px;color:var(--mute)}
+.figs b{font-size:22px;font-weight:600}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.bar .t{height:14px;background:var(--soft);border-radius:2px;overflow:hidden}
+.bar .t span{display:block;height:100%}
+.empty{color:var(--mute);font-size:15px;padding:6px 0}
+.link{background:none;border:0;padding:10px 0;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+</style>
+<section id="v-heute" class="view">
+  <div class="clock">
+    <div id="big" class="num">0:00:00</div>
+    <div id="status"></div>
+  </div>
+  <div class="ctl" id="ctl"></div>
+  <button class="fix" id="fixStartBtn" hidden>Beginn korrigieren</button>
+  <div id="fixRow" hidden class="banner"><label for="fixStart">Arbeitsbeginn</label><div class="row"><input type="datetime-local" id="fixStart" class="in"><button class="btn" id="fixStartOk">Übernehmen</button><button class="btn ghost" id="fixStartNo">Abbrechen</button></div></div>
+  <div class="chips" id="chips" aria-label="Tätigkeit"></div>
+  <div id="addCatRow" hidden class="row2"><input id="newCat" class="in" placeholder="Name der Tätigkeit" maxlength="40"><button class="btn" id="newCatOk">Hinzufügen</button></div>
+  <p class="lbl">Heute</p>
+  <div class="tl" id="tl"></div>
+  <div class="tlx num" id="tlx"></div>
+  <div class="figs num" id="figs"></div>
+  <p class="lbl">Tätigkeiten heute</p>
+  <div class="bars" id="todayBars"></div>
+  <button class="link" id="editToday">Heute bearbeiten</button>
+</section>
+
+<style>
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 12px}
+.mhead h2{font-size:clamp(28px,7vw,40px)}
+.nav{display:flex;gap:6px}
+.sq{width:44px;height:44px;border:2px solid var(--line);background:var(--bg);border-radius:6px;font-size:20px;line-height:1}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.kpi div{background:var(--bg);padding:12px}
+.kpi div:first-child{background:var(--plane)}
+.kpi small{display:block;font-size:13px;color:var(--mute)}
+.kpi b{font-size:clamp(24px,6vw,32px);font-weight:600}
+.neg{color:var(--neg)}
+.days{display:grid;border-top:1px solid var(--line);margin-top:8px}
+.day{display:grid;grid-template-columns:3.6em minmax(0,1fr) 3.4em 4.2em;gap:8px;align-items:center;min-height:48px;padding:6px 2px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;width:100%;font-size:15px}
+.day .d{font-weight:600}
+.day .w{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day .r{text-align:right}
+.day.off{background:var(--soft)}
+.day.today .d{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--y);text-underline-offset:4px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border-radius:3px;background:var(--ink);color:var(--bg);margin-right:6px}
+.badge.u{background:var(--y);color:var(--yi)}
+.flag{color:var(--neg);font-weight:700;margin-left:4px}
+.exp{background:var(--soft);padding:16px;margin-top:24px;border-radius:6px}
+.exp h3{font-size:20px;margin-bottom:6px}
+.exp p{margin:6px 0 12px;font-size:15px;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{min-height:44px;padding:10px 16px;border:0;border-radius:6px;background:var(--ink);color:var(--bg);font-weight:600;font-size:16px}
+.btn.ghost{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.btn.danger{background:var(--neg);color:#fff}
+.in{min-height:44px;padding:8px 10px;border:2px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px;width:100%}
+.row2{display:flex;gap:8px;margin:8px 0}
+.row2 .in{flex:1}
+.msg{font-size:15px;margin-top:10px;min-height:1.5em}
+</style>
+<section id="v-monat" class="view" hidden>
+  <div class="mhead"><h2 id="mTitle"></h2><div class="nav"><button class="sq" id="mPrev" aria-label="Vormonat">‹</button><button class="sq" id="mNext" aria-label="Nächster Monat">›</button></div></div>
+  <div class="kpi num" id="kpi"></div>
+  <p class="lbl">Tätigkeiten im Monat</p>
+  <div class="bars" id="monthBars"></div>
+  <p class="lbl">Tage – antippen zum Bearbeiten</p>
+  <div class="days" id="days"></div>
+  <div class="exp">
+    <h3>Monatsexport</h3>
+    <p>Die Excel-Datei ist deine Vorlage, ausgefüllt mit allen erfassten Tagen des Jahres – Saldo und Resturlaub rechnet die Tabelle von Monat zu Monat weiter.</p>
+    <p class="tplInfo"></p>
+    <div class="btns">
+      <button class="btn" id="xlsxBtn">Excel-Tabelle</button>
+      <button class="btn ghost" id="csvBtn">Tätigkeiten (CSV)</button>
+      <button class="btn ghost" id="backupBtn2">Sicherung</button>
+      <label class="btn ghost" for="tplFile">Vorlage wählen</label>
+    </div>
+    <div class="msg" id="expMsg" role="status"></div>
+  </div>
+</section>
+
+<style>
+.form{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.form label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.form .full{grid-column:1/-1}
+.vac{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:4px 0 6px}
+.vac div{background:var(--bg);padding:12px}
+.vac div:last-child{background:var(--y);color:var(--yi)}
+.vac small{display:block;font-size:13px;opacity:.75}
+.vac b{font-size:28px;font-weight:600}
+.abs{display:grid;border-top:1px solid var(--line)}
+.abs div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.abs small{color:var(--mute)}
+</style>
+<section id="v-urlaub" class="view" hidden>
+  <div class="mhead"><h2>Urlaub <span id="vYear"></span></h2><div class="nav"><button class="sq" id="yPrev" aria-label="Vorjahr">‹</button><button class="sq" id="yNext" aria-label="Nächstes Jahr">›</button></div></div>
+  <div class="vac num" id="vac"></div>
+  <p class="lbl">Abwesenheit eintragen – vorher oder nachher</p>
+  <form id="absForm" class="form">
+    <label class="full">Art<select id="absCode" class="in"></select></label>
+    <label>Von<input type="date" id="absFrom" class="in" required></label>
+    <label>Bis<input type="date" id="absTo" class="in" required></label>
+    <div class="full"><button class="btn" type="submit">Eintragen</button></div>
+  </form>
+  <div class="msg" id="absMsg" role="status"></div>
+  <p class="lbl">Eingetragen</p>
+  <div class="abs" id="absList"></div>
+</section>
+
+<style>
+.set{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.set label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.set .full{grid-column:1/-1}
+.soll{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.soll label{font-size:13px;text-align:center}
+.soll .in{padding:8px 2px;text-align:center}
+.cats{display:grid;gap:8px}
+.cats div{display:flex;gap:8px;align-items:center}
+.cats .in{flex:1}
+.cats .btn,.row2 .btn{flex:none}
+.cats i{width:14px;height:14px;border-radius:50%;flex:none}
+.note{font-size:15px;color:var(--mute)}
+</style>
+<section id="v-einst" class="view" hidden>
+  <div class="mhead"><h2>Einstellungen</h2></div>
+  <div class="set">
+    <label class="full">Name (wie in der Tabelle)<input id="sName" class="in" autocomplete="name"></label>
+    <label>Personal-Nr.<input id="sPers" class="in" inputmode="numeric"></label>
+    <label>Kostenstelle<input id="sKst" class="in" inputmode="numeric"></label>
+    <label>Urlaubsanspruch (Tage)<input id="sUrl" class="in" type="number" min="0" step="1"></label>
+    <label>Übertrag Vorjahr (Tage)<input id="sUeb" class="in" type="number" min="0" step="0.5"></label>
+  </div>
+  <p class="lbl">Tägliche Sollzeit in Stunden (Vorlage: 38,7 h/Woche = 7,74 h/Tag)</p>
+  <div class="soll" id="soll"></div>
+  <p class="lbl">Tätigkeiten</p>
+  <div class="cats" id="catList"></div>
+  <p class="note">Entfernte Tätigkeiten verschwinden nur aus der Auswahl; bereits erfasste Zeiten behalten ihren Namen.</p>
+  <p class="lbl">Excel-Vorlage</p>
+  <p class="note tplInfo"></p>
+  <div class="btns"><label class="btn ghost" for="tplFile">Vorlage wählen</label></div>
+  <input type="file" id="tplFile" class="vh" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1">
+  <p class="lbl">Speicherung und Sicherung</p>
+  <p class="note" id="storeInfo">Alle Daten liegen nur auf diesem Gerät, in diesem Browser. Es gibt keinen Server und keinen Abgleich mit anderen Geräten. Lade regelmäßig eine Sicherung herunter (z. B. in deine Uni-Cloud) – mit ihr kannst du alles auf einem anderen Gerät wiederherstellen.</p>
+  <p class="note" id="lastBackup"></p>
+  <div class="btns"><button class="btn ghost" id="backupBtn">Sicherung erstellen</button><label class="btn ghost" for="restoreFile">Sicherung einspielen</label></div>
+  <input type="file" id="restoreFile" class="vh" accept=".json,application/json" tabindex="-1">
+  <div class="msg" id="setMsg" role="status"></div>
+  <p class="lbl">Aufs iPhone</p>
+  <p class="note">Öffne diese Seite in Safari, tippe auf Teilen und dann auf „Zum Home-Bildschirm“. Öffne die App danach immer über das Symbol: Safari und das Home-Bildschirm-Symbol haben auf dem iPhone getrennte Speicher. Die Zeit läuft über gespeicherte Zeitstempel weiter, auch wenn die App geschlossen ist. Nach dem ersten Öffnen funktioniert sie auch ohne Internet.</p>
+</section>
+</main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.tabs button{min-height:58px;border:0;background:none;font-size:15px;font-weight:500;color:var(--mute);border-top:3px solid transparent}
+.tabs button[aria-current=page]{color:var(--ink);border-top-color:var(--ink);font-weight:700}
+</style>
+<nav class="tabs" id="tabs">
+  <button data-v="heute" aria-current="page">Heute</button>
+  <button data-v="monat">Monat</button>
+  <button data-v="urlaub">Urlaub</button>
+  <button data-v="einst">Einstellungen</button>
+</nav>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.panel{background:var(--bg);width:100%;max-width:720px;max-height:92%;overflow:auto;border-radius:12px 12px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px))}
+.panel h3{font-size:24px}
+.panel .sub{color:var(--mute);margin:2px 0 12px}
+.blk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.blk select{grid-column:1/3}
+.blk .x{grid-row:1;grid-column:3}
+.blk .in{padding:8px 6px}
+.blk .x{width:44px;height:44px;border:0;background:var(--soft);border-radius:6px;font-size:20px}
+.cont{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:4px 0 0;min-height:32px}
+.cont input{width:20px;height:20px}
+.prev{background:var(--soft);padding:12px;border-radius:6px;margin:14px 0;font-size:15px}
+.prev .w{color:var(--neg);margin-top:6px}
+</style>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="edTitle">
+  <div class="panel">
+    <h3 id="edTitle"></h3>
+    <div class="sub" id="edSub"></div>
+    <div class="form">
+      <label>Kürzel<select id="edCode" class="in"></select></label>
+      <label>Bemerkung<input id="edNote" class="in" maxlength="200"></label>
+    </div>
+    <p class="lbl">Zeitblöcke</p>
+    <div id="edBlocks"></div>
+    <button class="link" id="edAdd">+ Zeitblock</button>
+    <div class="prev num" id="edPrev"></div>
+    <div class="btns"><button class="btn" id="edSave">Speichern</button><button class="btn ghost" id="edCancel">Abbrechen</button><button class="btn ghost" id="edClear">Tag leeren</button></div>
+    <div class="msg" id="edMsg" role="status"></div>
+  </div>
+</div>
+
+<div class="sheet" id="fileSheet" hidden role="dialog" aria-modal="true" aria-labelledby="fsTitle">
+  <div class="panel">
+    <h3 id="fsTitle">Datei bereit</h3>
+    <div class="sub" id="fsName"></div>
+    <p class="note" id="fsHint">Mit „Teilen“ und dann „In Dateien sichern“ legst du sie direkt in einem Ordner ab, z. B. in deiner Uni-Cloud.</p>
+    <div class="btns"><button class="btn" id="fsShare">Teilen</button><a class="btn ghost" id="fsDl" download>Herunterladen</a><button class="btn ghost" id="fsClose">Schließen</button></div>
+    <div class="msg" id="fsMsg" role="status"></div>
+  </div>
+</div>
+
+<script src="jszip.min.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
